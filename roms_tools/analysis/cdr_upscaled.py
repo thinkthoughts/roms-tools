@@ -80,6 +80,8 @@ class UpscaledCDR:
       to alkalinity equivalents, using ``tonnes_co2_per_native_unit`` and
       ``eq_per_native_unit``, before computing the combined efficiency.
 
+    Release domains must use identically spelled ``ALK_source`` unit labels;
+    equal unit factors with different textual spellings are conservatively refused.
     Domains must share the same averaging window (``window_length``) and the same
     native carbon units (``tonnes_co2_per_native_unit``). Longitudes are compared
     after shifting them by multiples of 360 degrees to within 180 degrees of the
