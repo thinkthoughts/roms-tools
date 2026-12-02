@@ -595,14 +595,16 @@ def test_upscaled_requires_release_source_factor(domains):
 def test_upscaled_footprint_missing_alt_units_inherit_primary(domains):
     """An unlabelled ALT inventory uses the primary inventory's prefix."""
     baseline = UpscaledCDR(domains).ds["mid_DIC_difference_inside_child"]
-    mid = domains["mid"].copy(deep=True)
-    mid["hDIC"] = mid["hDIC"] * 1e-3
-    mid["hDIC"].attrs["units"] = "mol/m^2"
-    mid["hDIC_ALT_CO2"] = mid["hDIC_ALT_CO2"] * 1e-3
-    mid["hDIC_ALT_CO2"].attrs.pop("units", None)
-    mid["cdr_carbon_uptake_from_DIC_difference"].attrs[
-        "tonnes_co2_per_native_unit"
-    ] *= 1e3
-    domains["mid"] = mid
+    # Domains must share native carbon units, so move every domain to mol.
+    for name, ds in list(domains.items()):
+        ds = ds.copy(deep=True)
+        ds["cdr_carbon_uptake_from_DIC_difference"].attrs[
+            "tonnes_co2_per_native_unit"
+        ] *= 1e3
+        for var in ("hDIC", "hDIC_ALT_CO2"):
+            ds[var] = ds[var] * 1e-3
+        ds["hDIC"].attrs["units"] = "mol/m^2"
+        ds["hDIC_ALT_CO2"].attrs.pop("units", None)  # unlabelled: inherits mol
+        domains[name] = ds
     result = UpscaledCDR(domains).ds["mid_DIC_difference_inside_child"]
     np.testing.assert_allclose(result, baseline, rtol=1e-12)
