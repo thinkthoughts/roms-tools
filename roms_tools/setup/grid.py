@@ -173,8 +173,8 @@ class Grid:
         else:
             # assign defaults here for non-required params
             self.N = self.N or 100
-            self.theta_s = self.theta_s or 5.0
-            self.theta_b = self.theta_b or 2.0
+            self.theta_s = 5.0 if self.theta_s is None else self.theta_s
+            self.theta_b = 2.0 if self.theta_b is None else self.theta_b
             self.hc = self.hc or 300.0
 
             self._input_checks()
@@ -399,8 +399,8 @@ class Grid:
             This method modifies the dataset in place by adding vertical coordinate variables.
         """
         N = N or self.N
-        theta_s = theta_s or self.theta_s
-        theta_b = theta_b or self.theta_b
+        theta_s = self.theta_s if theta_s is None else theta_s
+        theta_b = self.theta_b if theta_b is None else theta_b
         hc = hc or self.hc
 
         with Timed(
