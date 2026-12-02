@@ -97,9 +97,10 @@ def compute_cdr_metrics(
     and ``ALK_source`` (and ``ALK_ALT_source``) equivalents per second, with lengths in
     metres; mol, mmol, umol and nmol (eq, meq, ueq, neq) are converted, so variables may
     use different prefixes. Other units, such as ``umol/kg``, CGS units or days, raise a
-    ``ValueError``. Missing units are taken as the ucla-roms milli-units (with a warning
-    for ``FG_CO2`` and ``hDIC``). One equivalent of alkalinity is counted as one mole in
-    the cumulative source.
+    ``ValueError``. Missing primary-variable units use the ucla-roms milli-units
+    (with a warning for ``FG_CO2`` and ``hDIC``). Missing units on
+    ``FG_ALT_CO2`` and ``hDIC_ALT_CO2`` inherit the primary variable's prefix.
+    One equivalent of alkalinity is counted as one mole in the cumulative source.
 
     Raises
     ------
@@ -239,6 +240,7 @@ def compute_cdr_metrics(
     # Store results with metadata
     ds_cdr["cdr_cumulative_source"] = source
     ds_cdr["cdr_cumulative_source"].attrs.update(
+        eq_per_native_unit=eq_alk,
         long_name="Cumulative CDR source",
         units=source_units,
         description=(
@@ -437,6 +439,8 @@ def _parse_units(units: str) -> tuple[float, _Dims]:
     """
     u = units.strip().replace("µ", "u").replace("μ", "u").replace("micromol", "umol")
     u = u.replace("**", "^").replace("·", " ").replace("*", " ")
+    # A dot is multiplication, not part of a slash-bound denominator.
+    u = re.sub(r"(?<=[A-Za-z0-9])\.(?=[A-Za-z])", " ", u)
     if (
         not u
         or "(" in u
