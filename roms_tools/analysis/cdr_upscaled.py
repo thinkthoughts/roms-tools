@@ -468,7 +468,9 @@ class UpscaledCDR:
             for n in releases
         }
         eq_per_native = next(iter(source_factors.values()))
-        if not np.allclose(list(source_factors.values()), eq_per_native, rtol=1e-12, atol=0):
+        if not np.allclose(
+            list(source_factors.values()), eq_per_native, rtol=1e-12, atol=0
+        ):
             raise ValueError(
                 "Release domains must share the same eq_per_native_unit; "
                 f"got {source_factors}."
