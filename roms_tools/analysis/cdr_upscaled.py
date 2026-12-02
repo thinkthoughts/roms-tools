@@ -183,7 +183,9 @@ class UpscaledCDR:
                 and _CUMULATIVE_SOURCE in ds
                 and "eq_per_native_unit" not in ds[_CUMULATIVE_SOURCE].attrs
             ):
-                missing.append("attribute 'eq_per_native_unit' on 'cdr_cumulative_source'")
+                missing.append(
+                    "attribute 'eq_per_native_unit' on 'cdr_cumulative_source'"
+                )
             if missing:
                 raise ValueError(f"Domain {name!r} is missing {missing}; {hint}.")
             if ds.attrs["cdr_source_role"] not in SOURCE_ROLES:
@@ -418,10 +420,7 @@ class UpscaledCDR:
         primary_factor = _contract_factor(parent, "hDIC")
         alt_factor = _contract_factor(parent, "hDIC_ALT_CO2", primary_factor)
         diff = (
-            (
-                cropped["hDIC"]
-                - cropped["hDIC_ALT_CO2"] * (alt_factor / primary_factor)
-            )
+            (cropped["hDIC"] - cropped["hDIC_ALT_CO2"] * (alt_factor / primary_factor))
             * cropped["area"]
         ).sum("s_rho")
         scale = parent[_DIC_UPTAKE].attrs["tonnes_co2_per_native_unit"]
@@ -469,7 +468,7 @@ class UpscaledCDR:
             for n in releases
         }
         eq_per_native = next(iter(source_factors.values()))
-        if not np.allclose(list(source_factors.values()), eq_per_native):
+        if not np.allclose(list(source_factors.values()), eq_per_native, rtol=1e-12, atol=0):
             raise ValueError(
                 "Release domains must share the same eq_per_native_unit; "
                 f"got {source_factors}."
