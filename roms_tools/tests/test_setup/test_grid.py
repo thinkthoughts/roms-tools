@@ -797,8 +797,16 @@ def test_invalid_theta_b_value():
 def test_grid_preserves_explicit_zero_stretching_parameters(theta_s, theta_b):
     """A user-supplied zero must survive defaults and reach the stored coordinates."""
     grid = Grid(
-        nx=2, ny=2, size_x=500, size_y=1000, center_lon=0, center_lat=55,
-        rot=10, N=3, theta_s=theta_s, theta_b=theta_b,
+        nx=2,
+        ny=2,
+        size_x=500,
+        size_y=1000,
+        center_lon=0,
+        center_lat=55,
+        rot=10,
+        N=3,
+        theta_s=theta_s,
+        theta_b=theta_b,
     )
     assert grid.theta_s == theta_s
     assert grid.theta_b == theta_b
@@ -814,8 +822,7 @@ def test_grid_preserves_explicit_zero_stretching_parameters(theta_s, theta_b):
 def test_grid_update_preserves_explicit_zero_stretching_parameters(theta_s, theta_b):
     """Explicit zeros override the prior nonzero configuration."""
     grid = Grid(
-        nx=2, ny=2, size_x=500, size_y=1000, center_lon=0, center_lat=55,
-        rot=10, N=3,
+        nx=2, ny=2, size_x=500, size_y=1000, center_lon=0, center_lat=55, rot=10, N=3
     )
     grid.update_vertical_coordinate(theta_s=theta_s, theta_b=theta_b)
     assert grid.theta_s == theta_s
