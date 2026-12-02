@@ -476,6 +476,8 @@ def test_units_contract_refuses_other_dimensions(units, expected):
         "/mmol",
         "mmol/m^2/",
         "mmol/(m^2 s)",
+        "mmol/m^2.s",
+        "mmol/s.m^2",
         "mmol mmol/m^2/s",
         "mmol^2/m^2",
         "nondimensional",
@@ -560,10 +562,15 @@ def test_compute_cdr_metrics_converts_mixed_prefixes(minimal_ds, minimal_grid_ds
     ref = compute_cdr_metrics(_ucla_roms_units(minimal_ds.copy()), minimal_grid_ds)
     ds = _ucla_roms_units(minimal_ds.copy())
     ds["FG_CO2"] = ds["FG_CO2"] * 1e-3
-    ds["FG_ALT_CO2"] = ds["FG_ALT_CO2"] * 1e-3
-    ds["FG_CO2"].attrs["units"] = ds["FG_ALT_CO2"].attrs["units"] = "mol/m^2/s"
+    ds["FG_CO2"].attrs["units"] = "mol/m^2/s"
+    ds["FG_ALT_CO2"] = ds["FG_ALT_CO2"] * 1e3
+    ds["FG_ALT_CO2"].attrs["units"] = "umol/m^2/s"
+    ds["hDIC"] = ds["hDIC"] * 1e-3
+    ds["hDIC"].attrs["units"] = "meters mol/m^3"
     ds["hDIC_ALT_CO2"] = ds["hDIC_ALT_CO2"] * 1e3
     ds["hDIC_ALT_CO2"].attrs["units"] = "meters umol/m^3"
+    ds["ALK_source"] = ds["ALK_source"] * 1e-3
+    ds["ALK_source"].attrs["units"] = "eq/s"
     ds["DIC_source"] = ds["DIC_source"] * 1e3
     ds["DIC_source"].attrs["units"] = "umol/s"
     mixed = compute_cdr_metrics(ds, minimal_grid_ds)
@@ -596,3 +603,25 @@ def test_units_contract_accepts_ucla_roms_tracer_spelling():
     # src/tracers.F90 writes 'mMol m-3' for passive and CDR tracers; hDIC is
     # 'meters ' // t_units.
     assert _parse_units("meters mMol m-3") == (1e-3, _INVENTORY_DIMS)
+
+
+def test_alt_missing_units_inherit_partner_prefix(minimal_ds, minimal_grid_ds):
+    """An unlabelled ALT variable is interpreted in its partner's units."""
+    ref = compute_cdr_metrics(_ucla_roms_units(minimal_ds.copy()), minimal_grid_ds)
+    ds = _ucla_roms_units(minimal_ds.copy())
+    for var in ("FG_CO2", "FG_ALT_CO2"):
+        ds[var] = ds[var] * 1e-3
+    ds["FG_CO2"].attrs["units"] = "mol/m^2/s"
+    ds["FG_ALT_CO2"].attrs.pop("units", None)
+    for var in ("hDIC", "hDIC_ALT_CO2"):
+        ds[var] = ds[var] * 1e3
+    ds["hDIC"].attrs["units"] = "meters umol/m^3"
+    ds["hDIC_ALT_CO2"].attrs.pop("units", None)
+    actual = compute_cdr_metrics(ds, minimal_grid_ds)
+    for var in (
+        "cdr_efficiency_from_flux",
+        "cdr_efficiency_from_DIC_difference",
+        "cdr_carbon_uptake_from_flux",
+        "cdr_carbon_uptake_from_DIC_difference",
+    ):
+        np.testing.assert_allclose(actual[var], ref[var], rtol=1e-12)
