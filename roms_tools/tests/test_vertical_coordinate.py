@@ -118,9 +118,10 @@ def test_compute_cs_is_continuous_at_zero_theta():
     )
 
 
-# The stretching at sigma = -0.9 and -0.5 to 18 digits, from the defining formulas
-# evaluated in 50-digit arithmetic (mpmath; RLT-CSTAR-007 f011/csf_accuracy.py). The
-# float64 formulas lose up to 4e-4 at theta_s = 1e-6 and give NaN at theta_s = 1e-8.
+# The stretching at sigma = -0.9 and -0.5 to 18 digits, from the defining
+# formulas evaluated in 50-digit arithmetic (mpmath). The original float64
+# expressions can lose order 1e-4 to 1e-3 at theta_s = 1e-6 and give NaN
+# at theta_s = 1e-8.
 CSF_50_DIGITS = {
     (1e-08, 0.0): (-0.810000000000000039, -0.249999999999999998),
     (1e-06, 2.0): (-0.927644305782252332, -0.455054233923389324),
