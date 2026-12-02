@@ -1,3 +1,3 @@
-`Grid` (and `compute_cs`) now accept `theta_s = 0` and `theta_b = 0`, as ucla-roms does: `theta_s = 0` gives the stretching `-sigma**2` and `theta_b = 0` no bottom refinement, the limits of the two steps of the Shchepetkin and McWilliams (2009) stretching that ucla-roms' `CSF` (`set_scoord_mod.F90`) computes.
-
-Previously, `Grid(theta_s=0)` and `Grid(theta_b=0)` silently substituted the defaults (5.0 and 2.0); saved stretching coordinates will now reflect the explicitly requested zeros.
+`Grid` and `compute_cs` now support `theta_s = 0` and `theta_b = 0`, matching the zero-limit branches in UCLA-ROMS `CSF`.
+* `theta_s = 0` gives `-sigma**2`; `theta_b = 0` leaves the bottom-refinement step unchanged (Shchepetkin and McWilliams, 2009).
+* Previously, explicit zeros passed to `Grid` were silently replaced by the defaults (5.0 and 2.0); the stored stretching coordinates now reflect the requested values.
