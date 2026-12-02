@@ -23,6 +23,7 @@ from roms_tools.constants import (
 from roms_tools.datasets.download import download_test_data
 from roms_tools.setup.mask import _close_narrow_channels, add_mask
 from roms_tools.setup.topography import _compute_rfactor
+from roms_tools.vertical_coordinate import sigma_stretch
 
 try:
     import xesmf  # type: ignore
@@ -788,6 +789,41 @@ def test_invalid_theta_b_value():
             N=3,
             theta_b=UPPER_BOUND_THETA_B + 1,
         )
+
+
+@pytest.mark.parametrize(
+    ("theta_s", "theta_b"), [(0.0, 0.0), (0.0, 2.0), (5.0, 0.0)]
+)
+def test_grid_preserves_explicit_zero_stretching_parameters(theta_s, theta_b):
+    """A user-supplied zero must survive defaults and reach the stored coordinates."""
+    grid = Grid(
+        nx=2, ny=2, size_x=500, size_y=1000, center_lon=0, center_lat=55,
+        rot=10, N=3, theta_s=theta_s, theta_b=theta_b,
+    )
+    assert grid.theta_s == theta_s
+    assert grid.theta_b == theta_b
+    assert grid.ds.attrs["theta_s"] == theta_s
+    assert grid.ds.attrs["theta_b"] == theta_b
+    expected_cs, _ = sigma_stretch(theta_s, theta_b, grid.N, "r")
+    npt.assert_allclose(grid.ds["Cs_r"].values, expected_cs.astype(np.float32))
+
+
+@pytest.mark.parametrize(
+    ("theta_s", "theta_b"), [(0.0, 0.0), (0.0, 2.0), (5.0, 0.0)]
+)
+def test_grid_update_preserves_explicit_zero_stretching_parameters(theta_s, theta_b):
+    """Explicit zeros override the prior nonzero configuration."""
+    grid = Grid(
+        nx=2, ny=2, size_x=500, size_y=1000, center_lon=0, center_lat=55,
+        rot=10, N=3,
+    )
+    grid.update_vertical_coordinate(theta_s=theta_s, theta_b=theta_b)
+    assert grid.theta_s == theta_s
+    assert grid.theta_b == theta_b
+    assert grid.ds.attrs["theta_s"] == theta_s
+    assert grid.ds.attrs["theta_b"] == theta_b
+    expected_cs, _ = sigma_stretch(theta_s, theta_b, grid.N, "r")
+    npt.assert_allclose(grid.ds["Cs_r"].values, expected_cs.astype(np.float32))
 
 
 def test_update_vertical_coordinate():
