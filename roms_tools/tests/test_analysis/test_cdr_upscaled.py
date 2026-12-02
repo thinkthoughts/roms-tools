@@ -542,3 +542,50 @@ def test_domains_from_netcdf_paths(domains, tmp_path: Path):
     from_files.to_netcdf(tmp_path / "combined.nc")
     with xr.open_dataset(tmp_path / "combined.nc") as reloaded:
         xr.testing.assert_allclose(reloaded, in_memory)
+
+
+def test_upscaled_mixed_source_prefix(domains):
+    """Changing only the release's source prefix must not change efficiency."""
+    baseline = UpscaledCDR(domains).ds
+    child = domains["child"].copy(deep=True)
+    child["cdr_cumulative_source"] = child["cdr_cumulative_source"] * 1e-3
+    child["cdr_cumulative_source"].attrs.update(
+        units="eq", eq_per_native_unit=1.0
+    )
+    domains["child"] = child
+    result = UpscaledCDR(domains).ds
+    for var in ("cdr_efficiency_from_flux", "cdr_efficiency_from_DIC_difference"):
+        np.testing.assert_allclose(result[var], baseline[var], rtol=1e-12)
+
+
+def test_upscaled_mixed_carbon_prefix(domains):
+    """Carbon uptake scale can differ from the alkalinity source's prefix."""
+    baseline = UpscaledCDR(domains).ds
+    for name, ds in list(domains.items()):
+        ds = ds.copy(deep=True)
+        for var in ("cdr_carbon_uptake_from_flux", "cdr_carbon_uptake_from_DIC_difference"):
+            ds[var].attrs["tonnes_co2_per_native_unit"] *= 1e3
+        for var in ("hDIC", "hDIC_ALT_CO2"):
+            ds[var] = ds[var] * 1e-3
+            ds[var].attrs["units"] = "mol/m^2"
+        domains[name] = ds
+    result = UpscaledCDR(domains).ds
+    for var in ("cdr_efficiency_from_flux", "cdr_efficiency_from_DIC_difference"):
+        np.testing.assert_allclose(result[var], baseline[var], rtol=1e-12)
+
+
+def test_upscaled_footprint_mixed_inventory_prefix(domains):
+    """The parent footprint subtracts DIC inventories in compatible units."""
+    baseline = UpscaledCDR(domains).ds["mid_DIC_difference_inside_child"]
+    mid = domains["mid"].copy(deep=True)
+    mid["hDIC_ALT_CO2"] = mid["hDIC_ALT_CO2"] * 1e-3
+    mid["hDIC_ALT_CO2"].attrs["units"] = "mol/m^2"
+    domains["mid"] = mid
+    result = UpscaledCDR(domains).ds["mid_DIC_difference_inside_child"]
+    np.testing.assert_allclose(result, baseline, rtol=1e-12)
+
+
+def test_upscaled_requires_release_source_factor(domains):
+    del domains["child"]["cdr_cumulative_source"].attrs["eq_per_native_unit"]
+    with pytest.raises(ValueError, match="eq_per_native_unit"):
+        UpscaledCDR(domains)
