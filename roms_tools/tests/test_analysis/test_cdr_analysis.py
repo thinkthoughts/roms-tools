@@ -569,8 +569,7 @@ def test_compute_cdr_metrics_converts_mixed_prefixes(minimal_ds, minimal_grid_ds
     ds["hDIC"].attrs["units"] = "meters mol/m^3"
     ds["hDIC_ALT_CO2"] = ds["hDIC_ALT_CO2"] * 1e3
     ds["hDIC_ALT_CO2"].attrs["units"] = "meters umol/m^3"
-    ds["ALK_source"] = ds["ALK_source"] * 1e-3
-    ds["ALK_source"].attrs["units"] = "eq/s"
+    # Keep ALK in meq/s so DIC in mol/m^2 must be scaled relative to source.
     ds["DIC_source"] = ds["DIC_source"] * 1e3
     ds["DIC_source"].attrs["units"] = "umol/s"
     mixed = compute_cdr_metrics(ds, minimal_grid_ds)
