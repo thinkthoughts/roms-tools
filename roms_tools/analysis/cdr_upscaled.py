@@ -12,7 +12,12 @@ import numpy as np
 import xarray as xr
 from matplotlib.path import Path as MplPath
 
-from roms_tools.analysis.cdr_analysis import _INTERIOR, SOURCE_ROLES
+from roms_tools.analysis.cdr_analysis import (
+    _INTERIOR,
+    _MOLAR_MASS_CO2_KG_PER_MOL,
+    SOURCE_ROLES,
+    _contract_factor,
+)
 from roms_tools.plot import _add_boundary_to_ax, _add_gridlines, get_projection
 
 _FLUX_UPTAKE = "cdr_carbon_uptake_from_flux"
@@ -71,9 +76,9 @@ class UpscaledCDR:
       domain is the child's perturbation passed on to the parent (it is signed,
       ``ALK_add = ALK_rate - ALK_alt_rate``), not new alkalinity, so adding it to
       the denominator would count the same release twice.
-    - The summed uptake is converted back to native units with the domains'
-      shared ``tonnes_co2_per_native_unit`` before dividing, so the efficiency is
-      the native-unit uptake over the native-unit source.
+    - The summed uptake is converted to carbon moles and the release source
+      to alkalinity equivalents, using ``tonnes_co2_per_native_unit`` and
+      ``eq_per_native_unit``, before computing the combined efficiency.
 
     Domains must share the same averaging window (``window_length``) and the same
     native carbon units (``tonnes_co2_per_native_unit``). Longitudes are compared
@@ -173,6 +178,12 @@ class UpscaledCDR:
                 for v in (_FLUX_UPTAKE, _DIC_UPTAKE)
                 if v in ds and "tonnes_co2_per_native_unit" not in ds[v].attrs
             ]
+            if (
+                ds.attrs.get("cdr_source_role") == "release"
+                and _CUMULATIVE_SOURCE in ds
+                and "eq_per_native_unit" not in ds[_CUMULATIVE_SOURCE].attrs
+            ):
+                missing.append("attribute 'eq_per_native_unit' on 'cdr_cumulative_source'")
             if missing:
                 raise ValueError(f"Domain {name!r} is missing {missing}; {hint}.")
             if ds.attrs["cdr_source_role"] not in SOURCE_ROLES:
@@ -402,9 +413,17 @@ class UpscaledCDR:
             inside_values[window[dims[0]], window[dims[1]]], dims=dims
         )
         cropped = parent[["hDIC", "hDIC_ALT_CO2", "area"]].isel(window)
-        diff = ((cropped["hDIC"] - cropped["hDIC_ALT_CO2"]) * cropped["area"]).sum(
-            "s_rho"
-        )
+        # Diagnostic inventories retain their original prefixes; convert ALT
+        # into the primary inventory's units before taking the difference.
+        primary_factor = _contract_factor(parent, "hDIC")
+        alt_factor = _contract_factor(parent, "hDIC_ALT_CO2", primary_factor)
+        diff = (
+            (
+                cropped["hDIC"]
+                - cropped["hDIC_ALT_CO2"] * (alt_factor / primary_factor)
+            )
+            * cropped["area"]
+        ).sum("s_rho")
         scale = parent[_DIC_UPTAKE].attrs["tonnes_co2_per_native_unit"]
         footprint = (
             diff.where(inside).sum(["eta_rho", "xi_rho"]).compute() * scale
@@ -445,6 +464,17 @@ class UpscaledCDR:
         units = source_units.pop()
         if units is not None:
             out[_CUMULATIVE_SOURCE].attrs["units"] = units
+        source_factors = {
+            n: datasets[n][_CUMULATIVE_SOURCE].attrs["eq_per_native_unit"]
+            for n in releases
+        }
+        eq_per_native = next(iter(source_factors.values()))
+        if not np.allclose(list(source_factors.values()), eq_per_native):
+            raise ValueError(
+                "Release domains must share the same eq_per_native_unit; "
+                f"got {source_factors}."
+            )
+        out[_CUMULATIVE_SOURCE].attrs["eq_per_native_unit"] = eq_per_native
 
         out[_FLUX_UPTAKE] = total(_FLUX_UPTAKE, names)
         out[_FLUX_UPTAKE].attrs.update(
@@ -470,16 +500,18 @@ class UpscaledCDR:
                 var
             ].attrs["tonnes_co2_per_native_unit"]
 
-        # Back to native units, so the ratio to the native source holds.
+        # Carbon amounts and release sources may use different native prefixes.
         for eff_var, uptake_var in (
             (_FLUX_EFFICIENCY, _FLUX_UPTAKE),
             (_DIC_EFFICIENCY, _DIC_UPTAKE),
         ):
-            native = (
-                out[uptake_var] / out[uptake_var].attrs["tonnes_co2_per_native_unit"]
-            )
+            scale = out[uptake_var].attrs["tonnes_co2_per_native_unit"]
+            mol_per_native = scale / (_MOLAR_MASS_CO2_KG_PER_MOL / 1000.0)
+            native = out[uptake_var] / scale
             with np.errstate(divide="ignore", invalid="ignore"):
-                ratio = native / out[_CUMULATIVE_SOURCE]
+                ratio = (native / out[_CUMULATIVE_SOURCE]) * (
+                    mol_per_native / eq_per_native
+                )
                 out[eff_var] = ratio.where(np.isfinite(ratio))
         out[_FLUX_EFFICIENCY].attrs.update(
             long_name="CDR uptake efficiency (from flux differences)",
