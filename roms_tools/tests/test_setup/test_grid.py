@@ -791,9 +791,7 @@ def test_invalid_theta_b_value():
         )
 
 
-@pytest.mark.parametrize(
-    ("theta_s", "theta_b"), [(0.0, 0.0), (0.0, 2.0), (5.0, 0.0)]
-)
+@pytest.mark.parametrize(("theta_s", "theta_b"), [(0.0, 0.0), (0.0, 2.0), (5.0, 0.0)])
 def test_grid_preserves_explicit_zero_stretching_parameters(theta_s, theta_b):
     """A user-supplied zero must survive defaults and reach the stored coordinates."""
     grid = Grid(
@@ -816,9 +814,7 @@ def test_grid_preserves_explicit_zero_stretching_parameters(theta_s, theta_b):
     npt.assert_allclose(grid.ds["Cs_r"].values, expected_cs.astype(np.float32))
 
 
-@pytest.mark.parametrize(
-    ("theta_s", "theta_b"), [(0.0, 0.0), (0.0, 2.0), (5.0, 0.0)]
-)
+@pytest.mark.parametrize(("theta_s", "theta_b"), [(0.0, 0.0), (0.0, 2.0), (5.0, 0.0)])
 def test_grid_update_preserves_explicit_zero_stretching_parameters(theta_s, theta_b):
     """Explicit zeros override the prior nonzero configuration."""
     grid = Grid(
